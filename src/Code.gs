@@ -8,6 +8,19 @@ function doGet(e) {
   try {
     var app = getCore_("");
     var forceInit = !!(e && e.parameter && (e.parameter.init === "true" || e.parameter.forceInit === "true"));
+    // doGet không có token nên không kiểm tra quyền được: giới hạn ?init=true tối đa 1 lần / 10 phút
+    // để người ngoài không spam ép khởi tạo lại toàn bộ hệ thống (nặng, giữ Script Lock).
+    if (forceInit) {
+      try {
+        var guardCache = CacheService.getScriptCache();
+        var guardKey = "FORCE_INIT_GUARD_" + String(PROJECT_CONFIG.APP_CODE || "APP");
+        if (guardCache && guardCache.get(guardKey)) {
+          forceInit = false;
+        } else if (guardCache) {
+          guardCache.put(guardKey, "1", 600);
+        }
+      } catch (eGuard) {}
+    }
     if (!app.isInitialized() || forceInit) {
       app.ensureInitialized(forceInit);
     }
